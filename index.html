@@ -1,0 +1,1025 @@
+import React, { useState, useEffect } from 'react';
+
+// SVG Icons
+const MedalIcon = () => (
+  <svg className="w-16 h-16 text-amber-500 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+  </svg>
+);
+
+const ArrowUpIcon = () => (
+  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
+  </svg>
+);
+
+const ArrowDownIcon = () => (
+  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+  </svg>
+);
+
+const CheckIcon = () => (
+  <svg className="w-5 h-5 text-emerald-600 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+  </svg>
+);
+
+const CrossIcon = () => (
+  <svg className="w-5 h-5 text-rose-600 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+  </svg>
+);
+
+const BookOpenIcon = () => (
+  <svg className="w-6 h-6 text-amber-700 inline mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+  </svg>
+);
+
+export default function App() {
+  // State Management
+  const [step, setStep] = useState('welcome'); // welcome | quiz | results
+  const [studentName, setStudentName] = useState({ firstName: '', lastName: '' });
+  const [nameError, setNameError] = useState('');
+  const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
+  
+  // User Answers State
+  const [singleChoices, setSingleChoices] = useState({}); // { qNum: optionIdx }
+  const [chronologyOrder, setChronologyOrder] = useState([]); // Array of IDs in current order
+  const [matchingPairs, setMatchingPairs] = useState({}); // { conceptId: definitionId }
+  const [selectedMatchingConcept, setSelectedMatchingConcept] = useState(null);
+  const [multiSelectAnswers, setMultiSelectAnswers] = useState([]); // Array of selected indices for Q10
+  
+  // Confetti effect on high score
+  const [showConfetti, setShowConfetti] = useState(false);
+
+  // Question DB & structures
+  const questionsList = [
+    {
+      id: 1,
+      type: 'single',
+      question: "Яка археологічна культура, що існувала у II–IV ст. на теренах України, мала виразний провінційно-римський характер завдяки активному запозиченню античних ремісничих технологій?",
+      options: [
+        "Зарубинецька археологічна культура",
+        "Київська археологічна культура",
+        "Черняхівська археологічна культура",
+        "Трипільська археологічна культура"
+      ],
+      correctIdx: 2,
+      hint: "Зверніть увагу на культуру, носії якої активно користувалися римськими амфорами, монетами та перейняли скляне виробництво.",
+      rationale: "Черняхівську культуру (II–IV ст.) вчені називають провінційно-римською, оскільки її носії перейняли від римлян технології обробітку землі, виробництва скла, металу та користувалися римським посудом і монетами."
+    },
+    {
+      id: 2,
+      type: 'single',
+      question: "З якою відомою археологічною культурою історики ототожнюють венедів — найдавнішу назву слов'ян, що згадується в римських писемних джерелах I–II ст.?",
+      options: [
+        "Черняхівською культурою",
+        "Київською культурою",
+        "Зарубинецькою культурою",
+        "Пеньківською культурою"
+      ],
+      correctIdx: 2,
+      hint: "Ця культура була першою в ланцюжку праслов'янських культур на території України.",
+      rationale: "Територію розселення венедів історики ототожнюють із зарубинецькою археологічною культурою, яка є найдавнішою з перелічених предків слов'ян."
+    },
+    {
+      id: 3,
+      type: 'single',
+      question: "Про що безпосередньо свідчить наявність таких вишуканих прикрас, як нагрудна прикраса «Вержиця» та залізні застібки (фібули) у носіїв київської культури?",
+      options: [
+        "Про перехід слов'ян до виключно кочового способу життя",
+        "Про високий рівень розвитку ремесла, зокрема металообробки та ювелірної справи",
+        "Про ведення постійних воєн із Римською імперією",
+        "Про повну відсутність зв'язків з іншими племенами"
+      ],
+      correctIdx: 1,
+      hint: "Виготовлення складних металевих застібок та емалевих прикрас вимагало особливих професійних навичок.",
+      rationale: "Наявність таких прикрас, як «Вержиця» та фібули, яскраво демонструє значний розвиток ремесла, обробки металів та ювелірної майстерності у наших предків."
+    },
+    {
+      id: 4,
+      type: 'single',
+      question: "Як саме відомий візантійський історик Прокопій Кесарійський у VI ст. описував систему управління та суспільний устрій антів та склавинів?",
+      options: [
+        "Вони корилися єдиному абсолютному правителю (царю)",
+        "Вони жили без жодних законів, не об'єднуючись у племена",
+        "Вони здавна живуть у народоправстві (демократії), і всі справи ведуть спільно",
+        "Вони керувалися виключно жерцями-волхвами у всіх питаннях"
+      ],
+      correctIdx: 2,
+      hint: "Історик писав, що ці племена «не керуються однією людиною».",
+      rationale: "Прокопій Кесарійський писав, що склавини й анти живуть у народоправстві, вирішуючи всі важливі питання громадського життя спільно на загальних зборах."
+    },
+    {
+      id: 5,
+      type: 'single',
+      question: "Яке з господарських занять давніх слов'ян полягало у збиранні корисного дикого меду та воску бджіл безпосередньо у лісових масивах?",
+      options: [
+        "Бортництво",
+        "Мисливство",
+        "Скотарство",
+        "Землеробство"
+      ],
+      correctIdx: 0,
+      hint: "Ця назва походить від слова «борть» — дупло дерева, де селилися дикі бджоли.",
+      rationale: "Бортництво — це прадавній лісовий промисел слов'ян, який полягав у збиранні меду й воску диких бджіл з природних або штучно зроблених дупел дерев."
+    },
+    {
+      id: 6,
+      type: 'single',
+      question: "З якими особливостями господарського життя слов’ян пов'язана зміна культу бога Велеса, який із покровителя підземного світу поступово стал богом торгівлі та багатства?",
+      options: [
+        "Слов'яни почали карбувати власні золоті монети із зображенням бога",
+        "У стародавніх розрахунках замість монет слов'яни найчастіше використовували худобу",
+        "Велес вважався винахідником купецьких кораблів",
+        "Слов'яни запозичили цей міф у кочових племен гунів"
+      ],
+      correctIdx: 1,
+      hint: "Худоба була основним мірилом багатства та головним еквівалентом обміну в ті часи.",
+      rationale: "У давнину слов'яни розраховувалися за товари худобою, яка замінювала гроші. Оскільки Велес вважався богом худоби («художчим богом»), він автоматично став заступником купців та обміну."
+    },
+    {
+      id: 7,
+      type: 'single',
+      question: "Яка масштабна історична подія V–VII століть призвела до розселення слов’янських племен по всій Центрально-Східній Європі та Балканах?",
+      options: [
+        "Військові походи Олександра Македонського",
+        "Грецька колонізація Північного Причорномор'я",
+        "Велике розселення слов'ян як частина Великого переселення народів",
+        "Заснування Римської імперії"
+      ],
+      correctIdx: 2,
+      hint: "Цей процес кардинально змінив етнічну карту Європи у ранньому Середньовіччі.",
+      rationale: "Саме Велике розселення слов'ян (V–VII ст.), що відбувалося на тлі загальноєвропейського Великого переселення народів, призвело до розселення слов'ян на величезних територіях."
+    },
+    {
+      id: 8,
+      type: 'chronology',
+      question: "Встановіть правильну хронологічну послідовність виникнення та розвитку історичних культур і процесів у житті давніх слов'ян (від найдавнішого до найновішого):",
+      items: [
+        { id: 'zarub', text: "Розвиток зарубинецької культури на землях України (III ст. до н. е. — II ст. н. е.)" },
+        { id: 'chern', text: "Розквіт провінційно-римської черняхівської культури (II–IV ст. н. е.)" },
+        { id: 'migration', text: "Велике розселення слов'ян у Центрально-Східній Європі та на Балканах (V–VII ст.)" },
+        { id: 'ants_end', text: "Остання згадка про військово-політичний союз антів у писемних джерелах (602 рік)" }
+      ],
+      correctOrder: ['zarub', 'chern', 'migration', 'ants_end'],
+      hint: "Почніть із найдавнішої археологічної культури (зарубинецької) та закінчуйте датою останньої писемної згадки про антів.",
+      rationale: "Хронологія розвитку предків слов'ян: спочатку розвивалася зарубинецька культура (з III ст. до н.е.), потім під впливом Риму — черняхівська (II-IV ст. н.е.), далі розпочалося Велике розселення слов'ян (V-VII ст.), і нарешті, у 602 р. зафіксовано останню згадку про антів перед їх розпадом через аварську навалу."
+    },
+    {
+      id: 9,
+      type: 'matching',
+      question: "Встановіть відповідність між поняттями релігійного та господарського життя слов'ян та їхніми науковими визначеннями:",
+      concepts: [
+        { id: 'c1', name: "Волхви" },
+        { id: 'c2', name: "Капище" },
+        { id: 'c3', name: "Ідоли" },
+        { id: 'c4', name: "Бортництво" }
+      ],
+      definitions: [
+        { id: 'd1', text: "Язичницьке святилище, де слов'яни поклонялися богам і приносили їм пожертви" },
+        { id: 'd2', text: "Слов'янські язичницькі жерці, які володіли особливою мудрістю та здійснювали обряди" },
+        { id: 'd3', text: "Лісовий промисел, що полягав у збиранні меду та воску диких бджіл" },
+        { id: 'd4', text: "Статуї або зображення язичницьких богів, витесані з дерева чи каменю" }
+      ],
+      correctPairs: {
+        'c1': 'd2', // Волхви -> жерці
+        'c2': 'd1', // Капище -> святилище
+        'c3': 'd4', // Ідоли -> статуї
+        'c4': 'd3'  // Бортництво -> промисел
+      },
+      hint: "Згадайте, що капище — це споруда (майданчик) для ідолів, волхви — це люди, які спілкувалися з духами, а бортництво пов'язане з бджолами.",
+      rationale: "Правильні відповідності: Волхви — це язичницькі жерці; Капище — святилище для поклоніння богам; Ідоли — дерев'яні чи кам'яні статуї божеств; Бортництво — прадавній лісовий збір дикого меду."
+    },
+    {
+      id: 10,
+      type: 'multi',
+      question: "Які з наведених тверджень ПРАВИЛЬНО характеризують життя, побут, суспільний устрій та вірування давніх слов'ян згідно з писемними та археологічними джерелами? (Оберіть рівно 3 правильні відповіді)",
+      options: [
+        { text: "Слов'яни вели осілий спосіб життя, їхні поселення були невеликими і розташовувалися переважно на пагорбах поблизу річок.", isCorrect: true },
+        { text: "Основним богом-творцем блискавки, якого слов'яни вважали єдиним владикою всього світу, був Перун.", isCorrect: true },
+        { text: "Слов'яни будували величні кам'яні міста з високими стінами, запозиченими у греків.", isCorrect: false },
+        { text: "Давні слов'яни були виключно кочовим народом і не знали землеробства.", isCorrect: false },
+        { text: "Склавини та анти мали спільну мову, подібний побут, звичаї та однакову зовнішність.", isCorrect: true },
+        { text: "Слов'яни мали власну розвинену писемність і залишили сотні релігійних книг.", isCorrect: false },
+        { text: "Слов'янські воїни перед боєм завжди вдягали важкі залізні лицарські панцирі.", isCorrect: false }
+      ],
+      hint: "Подумайте про осілий побут біля річок, уривок Прокопія Кесарійського про Творця блискавки, та його ж згадку про те, що мова та зовнішність антів і склавинів були абсолютно однаковими.",
+      rationale: "Давні слов'яни вели осілий спосіб життя (займалися землеробством), мали однакову мову та вигляд (як писав Прокопій: «мова в них єдина, та й зовнішністю не відрізняються»), і головним божеством вважали бога блискавки — Перуна. Решта тверджень хибні: вони не мали писемності у VI ст., не носили залізних панцирів (йшли у бій напівголими зі списами та щитами) та мешкали в убогих напівземлянках, а не кам'яних містах."
+    }
+  ];
+
+  // Initialize Chronology Order on load/restart
+  useEffect(() => {
+    const q8 = questionsList.find(q => q.id === 8);
+    if (q8) {
+      // Shuffle items for randomization
+      const shuffled = [...q8.items].sort(() => Math.random() - 0.5);
+      setChronologyOrder(shuffled);
+    }
+  }, [step]);
+
+  // Handle Registration
+  const handleStartQuiz = (e) => {
+    e.preventDefault();
+    if (!studentName.firstName.trim() || !studentName.lastName.trim()) {
+      setNameError('Будь ласка, вкажіть прізвище та ім’я учня!');
+      return;
+    }
+    setNameError('');
+    setStep('quiz');
+  };
+
+  // Helper for Q8: Move chronology item Up
+  const moveItemUp = (idx) => {
+    if (idx === 0) return;
+    const newOrder = [...chronologyOrder];
+    const temp = newOrder[idx];
+    newOrder[idx] = newOrder[idx - 1];
+    newOrder[idx - 1] = temp;
+    setChronologyOrder(newOrder);
+  };
+
+  // Helper for Q8: Move chronology item Down
+  const moveItemDown = (idx) => {
+    if (idx === chronologyOrder.length - 1) return;
+    const newOrder = [...chronologyOrder];
+    const temp = newOrder[idx];
+    newOrder[idx] = newOrder[idx + 1];
+    newOrder[idx + 1] = temp;
+    setChronologyOrder(newOrder);
+  };
+
+  // Helper for Q9: Select Concept and Match with Definition
+  const handleConceptClick = (conceptId) => {
+    setSelectedMatchingConcept(conceptId);
+  };
+
+  const handleDefinitionClick = (definitionId) => {
+    if (!selectedMatchingConcept) return;
+    
+    // Check if definition is already matched, remove old match
+    const newPairs = { ...matchingPairs };
+    Object.keys(newPairs).forEach(key => {
+      if (newPairs[key] === definitionId) {
+        delete newPairs[key];
+      }
+    });
+
+    // Save new pair
+    newPairs[selectedMatchingConcept] = definitionId;
+    setMatchingPairs(newPairs);
+    setSelectedMatchingConcept(null); // Reset selection
+  };
+
+  const removePair = (conceptId) => {
+    const newPairs = { ...matchingPairs };
+    delete newPairs[conceptId];
+    setMatchingPairs(newPairs);
+  };
+
+  // Helper for Q10: Select 3 items
+  const handleMultiSelectToggle = (idx) => {
+    const updated = [...multiSelectAnswers];
+    if (updated.includes(idx)) {
+      const itemIndex = updated.indexOf(idx);
+      updated.splice(itemIndex, 1);
+    } else {
+      if (updated.length < 3) {
+        updated.push(idx);
+      }
+    }
+    setMultiSelectAnswers(updated);
+  };
+
+  // Score Calculation (Outputs 1 to 12)
+  const calculateFinalResults = () => {
+    let rawScore = 0;
+
+    // Q1 - Q7 (Single Choice): 1 point each
+    for (let i = 1; i <= 7; i++) {
+      const q = questionsList.find(item => item.id === i);
+      if (singleChoices[i] === q.correctIdx) {
+        rawScore += 1.0;
+      }
+    }
+
+    // Q8 (Chronology): 1.5 points maximum
+    const q8 = questionsList.find(item => item.id === 8);
+    const userOrderIds = chronologyOrder.map(item => item.id);
+    let correctPositions = 0;
+    userOrderIds.forEach((id, idx) => {
+      if (id === q8.correctOrder[idx]) {
+        correctPositions++;
+      }
+    });
+    if (correctPositions === 4) {
+      rawScore += 1.5;
+    } else if (correctPositions === 2) {
+      rawScore += 0.75; // partially correct
+    }
+
+    // Q9 (Matching): 2.0 points maximum (0.5 point per correct pair)
+    const q9 = questionsList.find(item => item.id === 9);
+    let correctMatchesCount = 0;
+    Object.keys(q9.correctPairs).forEach(conceptId => {
+      if (matchingPairs[conceptId] === q9.correctPairs[conceptId]) {
+        correctMatchesCount++;
+      }
+    });
+    rawScore += correctMatchesCount * 0.5;
+
+    // Q10 (Multi-select, 3 items): 1.5 points maximum (0.5 per correct choice, -0.5 for wrong choices, min 0)
+    const q10 = questionsList.find(item => item.id === 10);
+    let correctMultiSelections = 0;
+    let incorrectMultiSelections = 0;
+    multiSelectAnswers.forEach(idx => {
+      if (q10.options[idx].isCorrect) {
+        correctMultiSelections++;
+      } else {
+        incorrectMultiSelections++;
+      }
+    });
+    const multiScore = (correctMultiSelections * 0.5) - (incorrectMultiSelections * 0.5);
+    rawScore += Math.max(0, multiScore);
+
+    // Final Grade (Rounding to nearest integer on a 12-point scale)
+    let finalGrade = Math.round(rawScore);
+    if (finalGrade < 1) finalGrade = 1;
+    if (finalGrade > 12) finalGrade = 12;
+
+    return {
+      rawScore: rawScore.toFixed(2),
+      finalGrade: finalGrade
+    };
+  };
+
+  const testResults = step === 'results' ? calculateFinalResults() : null;
+
+  // Set confetti effect on perfect or high scores
+  useEffect(() => {
+    if (testResults && testResults.finalGrade >= 10) {
+      setShowConfetti(true);
+      const timer = setTimeout(() => setShowConfetti(false), 6000);
+      return () => clearTimeout(timer);
+    }
+  }, [step]);
+
+  // Next / Back Navigation
+  const handleNext = () => {
+    if (currentQuestionIdx < questionsList.length - 1) {
+      setCurrentQuestionIdx(currentQuestionIdx + 1);
+    } else {
+      setStep('results');
+    }
+  };
+
+  const handlePrev = () => {
+    if (currentQuestionIdx > 0) {
+      setCurrentQuestionIdx(currentQuestionIdx - 1);
+    }
+  };
+
+  // Active question details
+  const currentQuestion = questionsList[currentQuestionIdx];
+
+  return (
+    <div className="min-h-screen bg-stone-100 py-8 px-4 font-sans text-stone-800">
+      {/* Confetti Animation Placeholder */}
+      {showConfetti && (
+        <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden flex justify-center items-center">
+          <div className="absolute inset-0 bg-yellow-500/10 transition-opacity animate-pulse duration-1000" />
+          <div className="text-center font-bold text-3xl text-amber-600 bg-white/95 px-8 py-4 rounded-xl shadow-2xl border-2 border-amber-400 animate-bounce">
+            🎉 Чудовий результат! Справжній історик! 🎉
+          </div>
+        </div>
+      )}
+
+      <div className="max-w-3xl mx-auto bg-stone-50 rounded-2xl shadow-xl border border-stone-200 overflow-hidden">
+        
+        {/* Header decoration */}
+        <div className="bg-gradient-to-r from-amber-800 via-amber-700 to-amber-900 text-stone-100 py-6 px-8 relative">
+          <div className="absolute top-0 right-0 p-4 opacity-10">
+            <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 20 20"><path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" /><path fillRule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clipRule="evenodd" /></svg>
+          </div>
+          <h1 className="text-2xl md:text-3xl font-serif font-bold tracking-tight text-center">
+            Давні слов’яни: походження, побут та вірування
+          </h1>
+          <p className="text-center text-amber-200 text-sm md:text-base mt-1 font-medium">
+            Інтерактивний тематичний тест з історії • 6 клас
+          </p>
+        </div>
+
+        {/* --- STEP 1: WELCOME & REGISTRATION --- */}
+        {step === 'welcome' && (
+          <div className="p-8">
+            <div className="prose max-w-none text-stone-700 mb-8 bg-amber-50/50 p-5 rounded-xl border border-amber-200/60">
+              <h3 className="text-lg font-bold text-amber-900 font-serif mb-2 flex items-center">
+                <BookOpenIcon /> Дорогий шестикласнику / шестикласнице!
+              </h3>
+              <p className="text-sm md:text-base leading-relaxed">
+                Цей тест розроблений за матеріалами <strong>§ 60 «Слов’яни»</strong> вашого підручника. Він допоможе перевірити, як добре ти засвоїв знання про наших предків: їхні археологічні культури, розселення, особливості господарювання, Прокопія Кесарійського як свідка їхнього життя та прадавній пантеон богів.
+              </p>
+              <div className="mt-4 text-xs md:text-sm text-stone-600 space-y-1">
+                <p>📊 <strong>Кількість завдань:</strong> 10</p>
+                <p>🏆 <strong>Система оцінювання:</strong> 12-бальна державна шкала</p>
+                <p>💡 <strong>Підказки:</strong> Доступні до кожного запитання (але спробуй відповісти сам!)</p>
+              </div>
+            </div>
+
+            <form onSubmit={handleStartQuiz} className="max-w-md mx-auto space-y-4">
+              <div className="bg-white p-6 rounded-xl border border-stone-200 shadow-sm space-y-4">
+                <h4 className="text-center font-bold text-stone-700 border-b pb-2 text-base">
+                  Реєстрація учня перед початком
+                </h4>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-600 uppercase mb-1">Прізвище ученя / учениці *</label>
+                  <input
+                    type="text"
+                    className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none"
+                    placeholder="Наприклад: Коваленко"
+                    value={studentName.lastName}
+                    onChange={(e) => setStudentName({ ...studentName, lastName: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-600 uppercase mb-1">Ім'я ученя / учениці *</label>
+                  <input
+                    type="text"
+                    className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none"
+                    placeholder="Наприклад: Анастасія"
+                    value={studentName.firstName}
+                    onChange={(e) => setStudentName({ ...studentName, firstName: e.target.value })}
+                  />
+                </div>
+                {nameError && (
+                  <p className="text-rose-600 text-xs font-semibold text-center mt-1 animate-pulse">
+                    ⚠ {nameError}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3.5 px-6 bg-amber-700 hover:bg-amber-800 text-white font-bold rounded-xl shadow-lg hover:shadow-xl transform active:scale-95 transition-all text-center flex items-center justify-center space-x-2"
+              >
+                <span>Розпочати тестування</span>
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 5l7 7-7 7M5 5l7 7-7 7" /></svg>
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* --- STEP 2: ACTIVE QUIZ --- */}
+        {step === 'quiz' && (
+          <div className="p-6 md:p-8">
+            
+            {/* Student metadata and current score estimate */}
+            <div className="flex flex-wrap items-center justify-between border-b pb-4 mb-6 text-sm text-stone-600 gap-2">
+              <div className="flex items-center space-x-2">
+                <span className="bg-amber-100 text-amber-950 font-semibold px-2.5 py-1 rounded-md text-xs border border-amber-300">
+                  Учень: {studentName.lastName} {studentName.firstName}
+                </span>
+              </div>
+              <div className="font-semibold text-stone-500">
+                Запитання {currentQuestionIdx + 1} з {questionsList.length}
+              </div>
+            </div>
+
+            {/* Progress Bar */}
+            <div className="w-full bg-stone-200 h-2 rounded-full mb-8 overflow-hidden">
+              <div
+                className="bg-amber-700 h-full transition-all duration-300"
+                style={{ width: `${((currentQuestionIdx + 1) / questionsList.length) * 100}%` }}
+              />
+            </div>
+
+            {/* Question Text */}
+            <div className="mb-6">
+              <span className="inline-block bg-amber-800 text-stone-50 font-bold px-3 py-1 rounded-lg text-xs uppercase tracking-wide mb-3">
+                Завдання {currentQuestion.id}
+                {currentQuestion.type === 'single' && ' • Тест (один варіант)'}
+                {currentQuestion.type === 'chronology' && ' • Хронологічна послідовність'}
+                {currentQuestion.type === 'matching' && ' • Встановлення відповідності'}
+                {currentQuestion.type === 'multi' && ' • Вибір трьох варіантів'}
+              </span>
+              <h2 className="text-lg md:text-xl font-serif font-bold text-stone-900 leading-snug">
+                {currentQuestion.question}
+              </h2>
+            </div>
+
+            {/* --- QUESTION TYPE: SINGLE CHOICE (1-7) --- */}
+            {currentQuestion.type === 'single' && (
+              <div className="space-y-3 mb-6">
+                {currentQuestion.options.map((opt, oIdx) => {
+                  const isSelected = singleChoices[currentQuestion.id] === oIdx;
+                  return (
+                    <button
+                      key={oIdx}
+                      onClick={() => setSingleChoices({ ...singleChoices, [currentQuestion.id]: oIdx })}
+                      className={`w-full text-left p-4 rounded-xl border transition-all duration-150 flex items-start space-x-3 ${
+                        isSelected
+                          ? 'border-amber-700 bg-amber-50/70 shadow-sm ring-1 ring-amber-700'
+                          : 'border-stone-200 bg-white hover:border-stone-400 hover:bg-stone-50/50'
+                      }`}
+                    >
+                      <span className={`w-6 h-6 rounded-full border flex items-center justify-center font-bold text-sm shrink-0 mt-0.5 ${
+                        isSelected ? 'bg-amber-700 border-amber-700 text-white' : 'border-stone-300 text-stone-500'
+                      }`}>
+                        {String.fromCharCode(65 + oIdx)}
+                      </span>
+                      <span className="text-stone-850 font-medium text-sm md:text-base">{opt}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* --- QUESTION TYPE: CHRONOLOGY ORDERING (8) --- */}
+            {currentQuestion.type === 'chronology' && (
+              <div className="space-y-3 mb-6">
+                <p className="text-xs text-stone-500 italic mb-2">
+                  💡 Використовуйте кнопки вгору <ArrowUpIcon /> та вниз <ArrowDownIcon /> праворуч від карток, щоб розташувати події від найдавнішої до найновішої.
+                </p>
+                {chronologyOrder.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between bg-white p-4 rounded-xl border border-stone-200 shadow-sm hover:border-amber-300 transition-colors"
+                  >
+                    <div className="flex items-center space-x-3 pr-2">
+                      <span className="bg-amber-800 text-stone-100 font-bold w-6 h-6 rounded-full flex items-center justify-center text-xs shrink-0">
+                        {idx + 1}
+                      </span>
+                      <p className="text-stone-800 text-sm md:text-base font-medium">{item.text}</p>
+                    </div>
+                    
+                    <div className="flex items-center space-x-1 shrink-0">
+                      <button
+                        onClick={() => moveItemUp(idx)}
+                        disabled={idx === 0}
+                        className={`p-2 rounded-lg border transition-colors ${
+                          idx === 0 ? 'border-stone-100 text-stone-300 cursor-not-allowed' : 'border-stone-200 text-amber-700 hover:bg-amber-50 hover:border-amber-300'
+                        }`}
+                        title="Перемістити вгору"
+                      >
+                        <ArrowUpIcon />
+                      </button>
+                      <button
+                        onClick={() => moveItemDown(idx)}
+                        disabled={idx === chronologyOrder.length - 1}
+                        className={`p-2 rounded-lg border transition-colors ${
+                          idx === chronologyOrder.length - 1 ? 'border-stone-100 text-stone-300 cursor-not-allowed' : 'border-stone-200 text-amber-700 hover:bg-amber-50 hover:border-amber-300'
+                        }`}
+                        title="Перемістити вниз"
+                      >
+                        <ArrowDownIcon />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* --- QUESTION TYPE: MATCHING (9) --- */}
+            {currentQuestion.type === 'matching' && (
+              <div className="space-y-4 mb-6">
+                <p className="text-xs text-stone-500 italic">
+                  💡 Спершу натисніть на поняття зліва (воно підсвітиться золотим), а потім оберіть його правильне визначення справа.
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  
+                  {/* Left Column: Concepts */}
+                  <div className="space-y-2">
+                    <h4 className="font-bold text-xs text-stone-500 uppercase tracking-wider mb-2">Поняття</h4>
+                    {currentQuestion.concepts.map((concept) => {
+                      const isSelected = selectedMatchingConcept === concept.id;
+                      const matchedDefId = matchingPairs[concept.id];
+                      const matchedDef = currentQuestion.definitions.find(d => d.id === matchedDefId);
+
+                      return (
+                        <div key={concept.id} className="relative">
+                          <button
+                            onClick={() => handleConceptClick(concept.id)}
+                            className={`w-full text-left p-3.5 rounded-xl border font-bold text-sm md:text-base transition-all ${
+                              isSelected
+                                ? 'border-amber-700 bg-amber-100 text-amber-950 ring-2 ring-amber-700 shadow-md'
+                                : matchedDefId
+                                ? 'border-emerald-600 bg-emerald-50/50 text-emerald-950'
+                                : 'border-stone-200 bg-white hover:border-stone-400'
+                            }`}
+                          >
+                            <div className="flex justify-between items-center">
+                              <span>{concept.name}</span>
+                              {matchedDefId && (
+                                <span className="text-xs bg-emerald-600 text-white font-semibold px-2 py-0.5 rounded-md uppercase">
+                                  Зв'язано
+                                </span>
+                              )}
+                            </div>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Right Column: Definitions */}
+                  <div className="space-y-2">
+                    <h4 className="font-bold text-xs text-stone-500 uppercase tracking-wider mb-2">Визначення</h4>
+                    {currentQuestion.definitions.map((def) => {
+                      // Find which concept is linked to this definition
+                      const linkedConceptId = Object.keys(matchingPairs).find(key => matchingPairs[key] === def.id);
+                      const linkedConcept = currentQuestion.concepts.find(c => c.id === linkedConceptId);
+
+                      return (
+                        <button
+                          key={def.id}
+                          disabled={!selectedMatchingConcept}
+                          onClick={() => handleDefinitionClick(def.id)}
+                          className={`w-full text-left p-3.5 rounded-xl border text-xs md:text-sm font-medium transition-all ${
+                            linkedConceptId
+                              ? 'border-emerald-600 bg-emerald-50/30 text-stone-850'
+                              : selectedMatchingConcept
+                              ? 'border-amber-300 hover:border-amber-700 hover:bg-amber-50/40 bg-white cursor-pointer'
+                              : 'border-stone-200 bg-stone-100 text-stone-500 cursor-not-allowed'
+                          }`}
+                        >
+                          <div className="flex items-start space-x-2">
+                            {linkedConcept && (
+                              <span className="bg-emerald-600 text-stone-100 font-bold px-2 py-0.5 rounded text-xs shrink-0 uppercase">
+                                {linkedConcept.name}
+                              </span>
+                            )}
+                            <p className="leading-relaxed">{def.text}</p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Clear Matches Button */}
+                {Object.keys(matchingPairs).length > 0 && (
+                  <div className="pt-2 text-right">
+                    <button
+                      onClick={() => { setMatchingPairs({}); setSelectedMatchingConcept(null); }}
+                      className="text-xs text-rose-700 font-semibold hover:underline flex items-center inline-flex space-x-1"
+                    >
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                      <span>Скинути всі відповідності</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* --- QUESTION TYPE: MULTI-SELECT 3 OUT OF 7 (10) --- */}
+            {currentQuestion.type === 'multi' && (
+              <div className="space-y-3 mb-6">
+                <div className="bg-amber-50 text-amber-900 px-4 py-2.5 rounded-lg border border-amber-200 text-xs md:text-sm font-semibold flex justify-between items-center">
+                  <span>Оберіть рівно 3 правильні твердження:</span>
+                  <span className="bg-amber-800 text-stone-50 px-2 py-1 rounded-md">
+                    Вибрано: {multiSelectAnswers.length} з 3
+                  </span>
+                </div>
+
+                <div className="space-y-2 mt-3">
+                  {currentQuestion.options.map((option, idx) => {
+                    const isChecked = multiSelectAnswers.includes(idx);
+                    const disabled = !isChecked && multiSelectAnswers.length >= 3;
+
+                    return (
+                      <button
+                        key={idx}
+                        disabled={disabled}
+                        onClick={() => handleMultiSelectToggle(idx)}
+                        className={`w-full text-left p-4 rounded-xl border transition-all flex items-start space-x-3 ${
+                          isChecked
+                            ? 'border-amber-700 bg-amber-50/60 ring-1 ring-amber-700 shadow-sm'
+                            : disabled
+                            ? 'border-stone-200 bg-stone-50 opacity-50 cursor-not-allowed'
+                            : 'border-stone-200 bg-white hover:border-stone-400 hover:bg-stone-50/50'
+                        }`}
+                      >
+                        <div className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 mt-0.5 ${
+                          isChecked ? 'bg-amber-700 border-amber-700 text-white' : 'border-stone-300 bg-white'
+                        }`}>
+                          {isChecked && (
+                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                          )}
+                        </div>
+                        <span className="text-stone-800 text-xs md:text-sm font-medium leading-relaxed">{option.text}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Hint Box (Collapsible) */}
+            <div className="mt-4 bg-amber-50/40 border border-amber-200/50 rounded-xl p-4">
+              <details className="group">
+                <summary className="font-semibold text-xs md:text-sm text-amber-900 cursor-pointer select-none flex items-center focus:outline-none">
+                  <svg className="w-5 h-5 text-amber-700 mr-1.5 shrink-0 group-open:rotate-90 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
+                  <span>Потрібна підказка?</span>
+                </summary>
+                <p className="mt-2 text-xs md:text-sm text-stone-600 leading-relaxed border-t border-amber-200/50 pt-2 animate-fadeIn">
+                  {currentQuestion.hint}
+                </p>
+              </details>
+            </div>
+
+            {/* Navigation buttons */}
+            <div className="flex items-center justify-between border-t pt-6 mt-6">
+              <button
+                onClick={handlePrev}
+                disabled={currentQuestionIdx === 0}
+                className={`flex items-center space-x-1.5 px-4 py-2.5 rounded-lg text-sm font-bold border transition-colors ${
+                  currentQuestionIdx === 0
+                    ? 'border-stone-100 text-stone-300 cursor-not-allowed'
+                    : 'border-stone-300 text-stone-700 hover:bg-stone-100 hover:text-stone-900'
+                }`}
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" /></svg>
+                <span>Назад</span>
+              </button>
+
+              <button
+                onClick={handleNext}
+                className="flex items-center space-x-1.5 px-6 py-2.5 rounded-lg text-sm font-bold bg-amber-700 hover:bg-amber-800 text-white shadow hover:shadow-md transform active:scale-95 transition-all"
+              >
+                <span>{currentQuestionIdx === questionsList.length - 1 ? 'Завершити тест' : 'Далі'}</span>
+                {currentQuestionIdx < questionsList.length - 1 && (
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" /></svg>
+                )}
+              </button>
+            </div>
+
+          </div>
+        )}
+
+        {/* --- STEP 3: RESULTS & BREAKDOWN --- */}
+        {step === 'results' && testResults && (
+          <div className="p-6 md:p-8">
+            
+            {/* Diploma / Certificate card */}
+            <div className="bg-stone-50 border-4 border-double border-amber-700/60 rounded-2xl p-6 md:p-8 text-center shadow-md relative mb-8">
+              
+              <div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-stone-50 px-4">
+                <MedalIcon />
+              </div>
+
+              <h2 className="text-2xl font-serif font-bold text-amber-900 mt-4 mb-2">
+                Результат тестування
+              </h2>
+              <p className="text-stone-500 font-serif text-xs md:text-sm uppercase tracking-widest border-b pb-4 mb-4 max-w-xs mx-auto">
+                Державний 12-бальний вимір
+              </p>
+
+              <p className="text-lg font-bold text-stone-850">
+                Вітаємо, <span className="text-amber-800 font-serif text-xl">{studentName.lastName} {studentName.firstName}</span>!
+              </p>
+              
+              <p className="text-stone-600 text-sm mt-2 max-w-md mx-auto">
+                Ви успішно пройшли тестування за темою «Давні слов'яни: походження, побут та вірування».
+              </p>
+
+              {/* Big Grade Circle */}
+              <div className="my-6 inline-flex flex-col items-center justify-center bg-amber-900 text-white w-28 h-28 rounded-full border-4 border-amber-400 shadow-lg">
+                <span className="text-4xl font-serif font-extrabold">{testResults.finalGrade}</span>
+                <span className="text-[10px] tracking-wider uppercase font-semibold text-amber-200">балів</span>
+              </div>
+
+              {/* Performance level descriptor */}
+              <div className="max-w-md mx-auto">
+                {testResults.finalGrade >= 10 && (
+                  <div className="bg-emerald-50 text-emerald-950 font-bold px-4 py-2 rounded-lg border border-emerald-200 text-sm">
+                    🌟 Високий рiвень! Справжня гордість для класу! Ви чудово орієнтуєтеся в історії слов’ян!
+                  </div>
+                )}
+                {testResults.finalGrade >= 7 && testResults.finalGrade <= 9 && (
+                  <div className="bg-amber-50 text-amber-950 font-bold px-4 py-2 rounded-lg border border-amber-200 text-sm">
+                    👍 Достатнiй рiвень! Хороший результат. Ви добре вивчили основні деталі параграфа.
+                  </div>
+                )}
+                {testResults.finalGrade >= 4 && testResults.finalGrade <= 6 && (
+                  <div className="bg-yellow-50 text-yellow-950 font-bold px-4 py-2 rounded-lg border border-yellow-200 text-sm">
+                    📚 Середнiй рiвень. Непогано, але варто перечитати § 60, щоб покращити свій результат.
+                  </div>
+                )}
+                {testResults.finalGrade <= 3 && (
+                  <div className="bg-rose-50 text-rose-950 font-bold px-4 py-2 rounded-lg border border-rose-200 text-sm">
+                    📖 Початковий рiвень. Не засмучуйтеся! Повторіть матеріал параграфа та спробуйте ще раз.
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-4 text-xs text-stone-400">
+                Точний розрахований первинний бал: {testResults.rawScore} з 12.0
+              </div>
+            </div>
+
+            {/* Detailed answers review section */}
+            <div className="space-y-6">
+              <h3 className="text-xl font-serif font-bold text-stone-900 border-b pb-2 flex items-center">
+                <svg className="w-5 h-5 text-amber-800 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+                <span>Детальний аналіз ваших відповідей:</span>
+              </h3>
+
+              {questionsList.map((q) => {
+                let isCorrect = false;
+                let isPartiallyCorrect = false;
+
+                if (q.type === 'single') {
+                  isCorrect = singleChoices[q.id] === q.correctIdx;
+                } else if (q.type === 'chronology') {
+                  const userOrderIds = chronologyOrder.map(item => item.id);
+                  const matchedPositions = userOrderIds.filter((id, idx) => id === q.correctOrder[idx]).length;
+                  isCorrect = matchedPositions === 4;
+                  isPartiallyCorrect = matchedPositions === 2;
+                } else if (q.type === 'matching') {
+                  const matches = Object.keys(q.correctPairs).filter(key => matchingPairs[key] === q.correctPairs[key]).length;
+                  isCorrect = matches === 4;
+                  isPartiallyCorrect = matches > 0 && matches < 4;
+                } else if (q.type === 'multi') {
+                  const correctSelections = multiSelectAnswers.filter(idx => q.options[idx].isCorrect).length;
+                  const incorrectSelections = multiSelectAnswers.filter(idx => !q.options[idx].isCorrect).length;
+                  isCorrect = correctSelections === 3 && incorrectSelections === 0;
+                  isPartiallyCorrect = correctSelections > 0 && correctSelections < 3;
+                }
+
+                return (
+                  <div
+                    key={q.id}
+                    className={`p-5 rounded-xl border ${
+                      isCorrect
+                        ? 'bg-emerald-50/40 border-emerald-200'
+                        : isPartiallyCorrect
+                        ? 'bg-yellow-50/40 border-yellow-200'
+                        : 'bg-rose-50/30 border-rose-100'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <h4 className="font-serif font-bold text-stone-900 text-sm md:text-base">
+                        Завдання {q.id}. <span className="font-sans font-normal text-stone-700">{q.question}</span>
+                      </h4>
+                      <span className="shrink-0 ml-2">
+                        {isCorrect ? (
+                          <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-2 py-1 rounded flex items-center">
+                            <CheckIcon /> Правильно
+                          </span>
+                        ) : isPartiallyCorrect ? (
+                          <span className="bg-yellow-100 text-yellow-800 text-xs font-bold px-2 py-1 rounded flex items-center">
+                            Частково
+                          </span>
+                        ) : (
+                          <span className="bg-rose-100 text-rose-800 text-xs font-bold px-2 py-1 rounded flex items-center">
+                            <CrossIcon /> Помилка
+                          </span>
+                        )}
+                      </span>
+                    </div>
+
+                    {/* Show user response compared to correct answer */}
+                    <div className="mt-3 text-xs md:text-sm space-y-1.5 border-t border-dashed border-stone-200 pt-2.5">
+                      {q.type === 'single' && (
+                        <>
+                          <p>
+                            <strong>Ваша відповідь: </strong>
+                            <span className={isCorrect ? 'text-emerald-700 font-semibold' : 'text-rose-700 font-semibold'}>
+                              {singleChoices[q.id] !== undefined ? q.options[singleChoices[q.id]] : 'Не надано'}
+                            </span>
+                          </p>
+                          {!isCorrect && (
+                            <p className="text-emerald-800">
+                              <strong>Правильна відповідь: </strong>
+                              <span className="font-semibold">{q.options[q.correctIdx]}</span>
+                            </p>
+                          )}
+                        </>
+                      )}
+
+                      {q.type === 'chronology' && (
+                        <>
+                          <div className="mb-1">
+                            <strong>Ваш порядок:</strong>
+                            <ol className="list-decimal list-inside text-xs mt-1 space-y-0.5 text-stone-600">
+                              {chronologyOrder.map((item, idx) => {
+                                const posCorrect = item.id === q.correctOrder[idx];
+                                return (
+                                  <li key={item.id} className={posCorrect ? 'text-emerald-700' : 'text-rose-700'}>
+                                    {item.text} {posCorrect ? '✓' : '✗'}
+                                  </li>
+                                );
+                              })}
+                            </ol>
+                          </div>
+                          {!isCorrect && (
+                            <div>
+                              <strong>Правильний порядок:</strong>
+                              <ol className="list-decimal list-inside text-xs mt-1 space-y-0.5 text-emerald-800 font-medium">
+                                {q.correctOrder.map(id => {
+                                  const item = q.items.find(it => it.id === id);
+                                  return <li key={id}>{item.text}</li>;
+                                })}
+                              </ol>
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      {q.type === 'matching' && (
+                        <>
+                          <div>
+                            <strong>Ваші зв’язки:</strong>
+                            <ul className="list-disc list-inside text-xs mt-1 space-y-0.5 text-stone-600">
+                              {q.concepts.map(c => {
+                                const userMatchedId = matchingPairs[c.id];
+                                const isMatchCorrect = userMatchedId === q.correctPairs[c.id];
+                                const userMatchedText = q.definitions.find(d => d.id === userMatchedId)?.text || 'не зв’язано';
+                                return (
+                                  <li key={c.id} className={isMatchCorrect ? 'text-emerald-700' : 'text-rose-700'}>
+                                    <strong>{c.name}</strong> ➔ {userMatchedText} {isMatchCorrect ? '✓' : '✗'}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                          {!isCorrect && (
+                            <div className="mt-1">
+                              <strong>Правильні зв’язки:</strong>
+                              <ul className="list-disc list-inside text-xs mt-0.5 space-y-0.5 text-emerald-800">
+                                {q.concepts.map(c => {
+                                  const correctDefText = q.definitions.find(d => d.id === q.correctPairs[c.id]).text;
+                                  return (
+                                    <li key={c.id}>
+                                      <strong>{c.name}</strong> ➔ {correctDefText}
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      {q.type === 'multi' && (
+                        <>
+                          <div>
+                            <strong>Обрані вами варіанти:</strong>
+                            <ul className="list-disc list-inside text-xs mt-1 space-y-0.5">
+                              {multiSelectAnswers.length === 0 ? (
+                                <li className="text-rose-700">Жодного не обрано</li>
+                              ) : (
+                                multiSelectAnswers.map(idx => {
+                                  const correct = q.options[idx].isCorrect;
+                                  return (
+                                    <li key={idx} className={correct ? 'text-emerald-700 font-medium' : 'text-rose-700'}>
+                                      {q.options[idx].text} {correct ? '✓ (Вірно)' : '✗ (Помилково)'}
+                                    </li>
+                                  );
+                                })
+                              )}
+                            </ul>
+                          </div>
+                          {!isCorrect && (
+                            <div className="mt-1">
+                              <strong>Правильні твердження:</strong>
+                              <ul className="list-disc list-inside text-xs mt-0.5 space-y-0.5 text-emerald-800">
+                                {q.options.filter(o => o.isCorrect).map((o, idx) => (
+                                  <li key={idx}>{o.text}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      {/* Scientific Explanation / Rationale */}
+                      <div className="bg-white/80 p-3 rounded border border-stone-200/50 mt-3 text-xs text-stone-700 leading-relaxed">
+                        <strong className="text-amber-900 block mb-0.5">📜 Історичне пояснення:</strong>
+                        {q.rationale}
+                      </div>
+                    </div>
+
+                  </div>
+                );
+              })}
+            </div>
+
+          </div>
+        )}
+
+      </div>
+      
+      {/* Footer copyright */}
+      <p className="text-center text-stone-500 text-xs mt-6">
+        © ТОВ Видавництво «Ранок», 2023 • Тематичне оцінювання для 6 класу
+      </p>
+    </div>
+  );
+}
